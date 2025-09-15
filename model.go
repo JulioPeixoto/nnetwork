@@ -25,6 +25,13 @@ type Cache struct {
 	z2, yhat float64
 }
 
+type Grads struct {
+	dW1 [][]float64
+	db1 []float64
+	dW2 []float64
+	db2 float64
+}
+
 func NewMLP(input, hidden int) *MLP {
 	m := &MLP{
 		input:  input,
@@ -54,6 +61,13 @@ func NewMLP(input, hidden int) *MLP {
 func relu(x float64) float64 {
 	if x > 0 {
 		return x
+	}
+	return 0
+}
+
+func reluPrime(x float64) float64 {
+	if x > 0 {
+		return 1
 	}
 	return 0
 }
@@ -90,5 +104,44 @@ func (m *MLP) Forward(x []float64) (float64, Cache) {
 		h:    h,
 		z2:   z2,
 		yhat: yhat,
+	}
+}
+
+func (m *MLP) Backward(c Cache, y float64) Grads {
+	//dl/dz2 (BCE + sigmoid): yhat - y
+	dz2 := c.yhat - y
+
+	// Output gradients
+	dW2 := make([]float64, m.hidden)
+	for i := 0; i < m.hidden; i++ {
+		dW2[i] = dz2 * c.h[i]
+	}
+	db2 := dz2
+
+	// Propagation for hidden layer
+	dh := make([]float64, m.hidden)
+	for i := 0; i < m.hidden; i++ {
+		dh[i] = m.W2[i] * dz2
+	}
+	// dz1 = dh ⊙ ReLU'(z1)
+	dz1 := make([]float64, m.hidden)
+	for i := 0; i < m.hidden; i++ {
+		dz1[i] = dh[i] * reluPrime(c.z1[i])
+	}
+	// First layer gradients
+	dW1 := make([][]float64, m.hidden)
+	db1 := make([]float64, m.hidden)
+	for i := 0; i < m.hidden; i++ {
+		dW1[i] = make([]float64, m.input)
+		for j := 0; j < m.input; j++ {
+			dW1[i][j] = dz1[i] * c.x[j]
+		}
+		db1[i] = dz1[i]
+	}
+	return Grads{
+		dW1: dW1,
+		db1: db1,
+		dW2: dW2,
+		db2: db2,
 	}
 }
